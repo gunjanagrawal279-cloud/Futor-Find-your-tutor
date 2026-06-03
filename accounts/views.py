@@ -81,6 +81,13 @@ def role_select_view(request):
             request.user.role = role
             request.user.save()
 
+            # Re-fetch to ensure session has updated role (avoid stale instance issues)
+            request.user.refresh_from_db(fields=['role'])
+
+            if request.user.role != role:
+                messages.error(request, 'Role could not be saved correctly. Please try again.')
+                return redirect('accounts:role_select')
+
             # Create profile based on role
             if role == 'teacher':
                 TeacherProfile.objects.get_or_create(user=request.user)
@@ -90,10 +97,11 @@ def role_select_view(request):
                 StudentProfile.objects.get_or_create(user=request.user)
                 messages.success(request, 'Welcome Student! Start exploring tutors.')
                 return redirect('dashboard:student')
-        else:
-            messages.error(request, 'Please select a valid role.')
+
+        messages.error(request, 'Please select a valid role.')
 
     return render(request, 'accounts/role_select.html', {'page_title': 'Select Role'})
+
 
 
 @login_required
